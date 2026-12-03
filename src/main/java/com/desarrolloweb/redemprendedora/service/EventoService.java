@@ -72,7 +72,7 @@ public class EventoService {
         BigDecimal precio = (dto.getPrecioEntrada() != null) ? dto.getPrecioEntrada() : BigDecimal.ZERO;
         evento.setPrecioEntrada(precio);
 
-        evento.setMetrosCuadrados(dto.getMetrosCuadrados().trim());
+        evento.setMetrosCuadrados(dto.getMetrosCuadrados());
 
         Evento guardado = eventoRepository.save(evento);
         return mapearAResponse(guardado);
@@ -150,11 +150,9 @@ public class EventoService {
         if (dto.getPrecioEntrada() != null) evento.setPrecioEntrada(dto.getPrecioEntrada());
 
         if (dto.getMetrosCuadrados() != null) {
-            if (dto.getMetrosCuadrados().isBlank()) {
-                throw new OperacionInvalidadException("Los metros cuadrados no pueden estar vacíos");
-            }
-            String nuevosMetros = dto.getMetrosCuadrados().trim();
-            if (!nuevosMetros.equals(evento.getMetrosCuadrados()) && tieneStandsReservados(evento)) {
+            BigDecimal nuevosMetros = dto.getMetrosCuadrados();
+            // compareTo y no equals: para BigDecimal, 100 y 100.00 son iguales con compareTo
+            if (nuevosMetros.compareTo(evento.getMetrosCuadrados()) != 0 && tieneStandsReservados(evento)) {
                 throw new OperacionInvalidadException(
                         "No se pueden cambiar los metros cuadrados: el evento ya tiene stands reservados");
             }

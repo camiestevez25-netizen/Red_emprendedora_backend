@@ -27,8 +27,19 @@ public class Evento {
     @Column(name = "precio_entrada", nullable = false, precision = 10, scale = 2)
     private BigDecimal precioEntrada;
 
-    @Column(name = "metros_cuadrados", nullable = false, length = 25)
-    private String metrosCuadrados;
+    @Column(name = "metros_cuadrados", nullable = false, precision = 10, scale = 2)
+    private BigDecimal metrosCuadrados;
+
+    // Tamaño del mapa en celdas de 3 x 3 m. Quedan nulos en las ferias creadas antes del mapa.
+    @Column(name = "filas_mapa")
+    private Integer filasMapa;
+
+    @Column(name = "columnas_mapa")
+    private Integer columnasMapa;
+
+    // Precio único de los stands de la feria
+    @Column(name = "precio_stand", precision = 10, scale = 2)
+    private BigDecimal precioStand;
 
     @ManyToOne
     @JoinColumn(name = "id_localidad")
@@ -62,11 +73,17 @@ public class Evento {
     public BigDecimal getPrecioEntrada() { return precioEntrada; }
     public void setPrecioEntrada(BigDecimal precioEntrada) { this.precioEntrada = precioEntrada; }
 
-    public String getMetrosCuadrados() { return metrosCuadrados; }
+    public BigDecimal getMetrosCuadrados() { return metrosCuadrados; }
+    public void setMetrosCuadrados(BigDecimal metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
 
-    public void setMetrosCuadrados(String metrosCuadrados) {
-        this.metrosCuadrados = metrosCuadrados;
-    }
+    public Integer getFilasMapa() { return filasMapa; }
+    public void setFilasMapa(Integer filasMapa) { this.filasMapa = filasMapa; }
+
+    public Integer getColumnasMapa() { return columnasMapa; }
+    public void setColumnasMapa(Integer columnasMapa) { this.columnasMapa = columnasMapa; }
+
+    public BigDecimal getPrecioStand() { return precioStand; }
+    public void setPrecioStand(BigDecimal precioStand) { this.precioStand = precioStand; }
 
     public Localidad getLocalidad() { return localidad; }
     public void setLocalidad(Localidad localidad) { this.localidad = localidad; }

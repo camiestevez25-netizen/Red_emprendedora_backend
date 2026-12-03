@@ -1,7 +1,5 @@
 package com.desarrolloweb.redemprendedora.dto;
 
-import com.desarrolloweb.redemprendedora.entity.Evento;
-
 import java.math.BigDecimal;
 
 public class EventoResponseDTO {
@@ -14,7 +12,7 @@ public class EventoResponseDTO {
     private BigDecimal precioEntrada;
     private boolean entradaGratuita;
     private String precioEntradaTexto;
-    private String metrosCuadrados;
+    private BigDecimal metrosCuadrados;
     private Long idLocalidad;
     private String nombreLocalidad;
     private Long idUsuario;
@@ -46,9 +44,9 @@ public class EventoResponseDTO {
     public String getPrecioEntradaTexto() { return precioEntradaTexto; }
     public void setPrecioEntradaTexto(String precioEntradaTexto) { this.precioEntradaTexto = precioEntradaTexto; }
 
-    public String getMetrosCuadrados() { return metrosCuadrados; }
+    public BigDecimal getMetrosCuadrados() { return metrosCuadrados; }
 
-    public void setMetrosCuadrados(String metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
+    public void setMetrosCuadrados(BigDecimal metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
 
     public Long getIdLocalidad() { return idLocalidad; }
     public void setIdLocalidad(Long idLocalidad) { this.idLocalidad = idLocalidad; }
