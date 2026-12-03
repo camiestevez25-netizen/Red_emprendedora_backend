@@ -13,6 +13,9 @@ public class EventoResponseDTO {
     private boolean entradaGratuita;
     private String precioEntradaTexto;
     private BigDecimal metrosCuadrados;
+    private Integer filasMapa;
+    private Integer columnasMapa;
+    private BigDecimal precioStand;
     private Long idLocalidad;
     private String nombreLocalidad;
     private Long idUsuario;
@@ -47,6 +50,16 @@ public class EventoResponseDTO {
     public BigDecimal getMetrosCuadrados() { return metrosCuadrados; }
 
     public void setMetrosCuadrados(BigDecimal metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
+
+
+    public Integer getFilasMapa() { return filasMapa; }
+    public void setFilasMapa(Integer filasMapa) { this.filasMapa = filasMapa; }
+
+    public Integer getColumnasMapa() { return columnasMapa; }
+    public void setColumnasMapa(Integer columnasMapa) { this.columnasMapa = columnasMapa; }
+
+    public BigDecimal getPrecioStand() { return precioStand; }
+    public void setPrecioStand(BigDecimal precioStand) { this.precioStand = precioStand; }
 
     public Long getIdLocalidad() { return idLocalidad; }
     public void setIdLocalidad(Long idLocalidad) { this.idLocalidad = idLocalidad; }
