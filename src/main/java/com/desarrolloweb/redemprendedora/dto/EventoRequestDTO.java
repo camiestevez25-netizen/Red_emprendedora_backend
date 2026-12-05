@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.Valid;
 import java.math.BigDecimal;
 
 public class EventoRequestDTO {
@@ -20,9 +22,16 @@ public class EventoRequestDTO {
     @PositiveOrZero(message = "El precio de la entrada no puede ser negativo")
     private BigDecimal precioEntrada;
 
-    @NotBlank(message = "Los metros cuadrados son obligatorios")
-    @Size(max = 25, message = "Los metros cuadrados no pueden superar los 25 caracteres")
-    private String metrosCuadrados;
+    // Los metros cuadrados ya no se cargan: se calculan con el mapa (filas x columnas x 9)
+
+    @NotNull(message = "El precio del stand es obligatorio")
+    @PositiveOrZero(message = "El precio del stand no puede ser negativo")
+    @Digits(integer = 8, fraction = 2, message = "El precio del stand puede tener hasta 8 cifras y 2 decimales")
+    private BigDecimal precioStand;
+
+    @NotNull(message = "El mapa es obligatorio")
+    @Valid
+    private MapaRequestDTO mapa;
 
     @NotNull(message = "La localidad es obligatoria")
     private Long idLocalidad;
@@ -41,8 +50,11 @@ public class EventoRequestDTO {
     public BigDecimal getPrecioEntrada() { return precioEntrada; }
     public void setPrecioEntrada(BigDecimal precioEntrada) { this.precioEntrada = precioEntrada; }
 
-    public String getMetrosCuadrados() { return metrosCuadrados; }
-    public void setMetrosCuadrados(String metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
+    public BigDecimal getPrecioStand() { return precioStand; }
+    public void setPrecioStand(BigDecimal precioStand) { this.precioStand = precioStand; }
+
+    public MapaRequestDTO getMapa() { return mapa; }
+    public void setMapa(MapaRequestDTO mapa) { this.mapa = mapa; }
 
     public Long getIdLocalidad() { return idLocalidad; }
     public void setIdLocalidad(Long idLocalidad) { this.idLocalidad = idLocalidad; }

@@ -4,7 +4,6 @@ import com.desarrolloweb.redemprendedora.dto.EventoRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoResponseDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoUpdateDTO;
 import com.desarrolloweb.redemprendedora.entity.Evento;
-import com.desarrolloweb.redemprendedora.entity.Stand;
 import com.desarrolloweb.redemprendedora.repository.StandRepository;
 import com.desarrolloweb.redemprendedora.enums.EstadoEvento;
 import com.desarrolloweb.redemprendedora.exception.ResourceNotFoundException;
@@ -15,6 +14,7 @@ import com.desarrolloweb.redemprendedora.entity.Usuario;
 import com.desarrolloweb.redemprendedora.enums.RolEnum;
 import com.desarrolloweb.redemprendedora.repository.LocalidadRepository;
 import com.desarrolloweb.redemprendedora.repository.UsuarioRepository;
+import com.desarrolloweb.redemprendedora.enums.TipoCelda;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.Map;
 
 @Service
 public class EventoService {
@@ -44,17 +45,22 @@ public class EventoService {
     private final StandRepository standRepository;
     private final LocalidadRepository localidadRepository;
     private final UsuarioRepository usuarioRepository;
+    private final MapaService mapaService;
 
     public EventoService(EventoRepository eventoRepository,
                          StandRepository standRepository,
                          LocalidadRepository localidadRepository,
-                         UsuarioRepository usuarioRepository) {
+                         UsuarioRepository usuarioRepository,
+                         MapaService mapaService) {
         this.eventoRepository = eventoRepository;
         this.standRepository = standRepository;
         this.localidadRepository = localidadRepository;
         this.usuarioRepository = usuarioRepository;
+        this.mapaService = mapaService;
     }
 
+    // @Transactional: si falla la creación de los stands, tampoco se guarda el evento
+    @Transactional
     public EventoResponseDTO crear(EventoRequestDTO dto, String emailOrganizador) {
         LocalDate inicio = parsearFecha(dto.getFechaInicio(), "fechaInicio");
         LocalDate fin = parsearFecha(dto.getFechaFin(), "fechaFin");
@@ -72,9 +78,13 @@ public class EventoService {
         BigDecimal precio = (dto.getPrecioEntrada() != null) ? dto.getPrecioEntrada() : BigDecimal.ZERO;
         evento.setPrecioEntrada(precio);
 
-        evento.setMetrosCuadrados(dto.getMetrosCuadrados().trim());
+        evento.setPrecioStand(dto.getPrecioStand());
+
+        // Valida el mapa y calcula filas, columnas y m² antes de guardar
+        Map<String, TipoCelda> especiales = mapaService.prepararMapa(evento, dto.getMapa());
 
         Evento guardado = eventoRepository.save(evento);
+        mapaService.generar(guardado, especiales);
         return mapearAResponse(guardado);
     }
 
@@ -122,6 +132,7 @@ public class EventoService {
         return usuario;
     }
 
+    @Transactional
     public EventoResponseDTO actualizar(Integer id, EventoUpdateDTO dto) {
         Evento evento = buscarOFallar(id);
 
@@ -149,16 +160,21 @@ public class EventoService {
 
         if (dto.getPrecioEntrada() != null) evento.setPrecioEntrada(dto.getPrecioEntrada());
 
-        if (dto.getMetrosCuadrados() != null) {
-            if (dto.getMetrosCuadrados().isBlank()) {
-                throw new OperacionInvalidadException("Los metros cuadrados no pueden estar vacíos");
-            }
-            String nuevosMetros = dto.getMetrosCuadrados().trim();
-            if (!nuevosMetros.equals(evento.getMetrosCuadrados()) && tieneStandsReservados(evento)) {
+        // El precio nuevo se aplica a los stands libres (los reservados mantienen el suyo)
+        if (dto.getPrecioStand() != null) {
+            evento.setPrecioStand(dto.getPrecioStand());
+            mapaService.actualizarPrecioStandsLibres(evento);
+        }
+
+        // Rediseñar el mapa: se borran los stands y celdas y se generan de nuevo
+        if (dto.getMapa() != null) {
+            if (tieneStandsReservados(evento)) {
                 throw new OperacionInvalidadException(
-                        "No se pueden cambiar los metros cuadrados: el evento ya tiene stands reservados");
+                        "No se puede cambiar el mapa: la feria ya tiene stands reservados");
             }
-            evento.setMetrosCuadrados(nuevosMetros);
+            Map<String, TipoCelda> especiales = mapaService.prepararMapa(evento, dto.getMapa());
+            mapaService.borrar(evento.getIdEvento());
+            mapaService.generar(evento, especiales);
         }
 
         if (dto.getIdLocalidad() != null) {
@@ -179,9 +195,8 @@ public class EventoService {
             return "El evento tiene stands reservados, por eso se canceló en lugar de borrarse";
         }
 
-        //Los stands libres no tienen historial: se borran junto con el evento
-        List<Stand> standsLibres = standRepository.findByEventoId(id);
-        standRepository.deleteAll(standsLibres);
+        //Los stands libres y las celdas del mapa no tienen historial: se borran junto con el evento
+        mapaService.borrar(id);
         eventoRepository.delete(evento);
         return "Evento eliminado";
     }
@@ -269,6 +284,9 @@ public class EventoService {
         dto.setPrecioEntradaTexto(gratuita ? "Entrada gratuita" : "$ " + evento.getPrecioEntrada().toPlainString());
 
         dto.setMetrosCuadrados(evento.getMetrosCuadrados());
+        dto.setFilasMapa(evento.getFilasMapa());
+        dto.setColumnasMapa(evento.getColumnasMapa());
+        dto.setPrecioStand(evento.getPrecioStand());
 
         // Los eventos creados antes de este cambio no tienen localidad ni organizador
         if (evento.getLocalidad() != null) {

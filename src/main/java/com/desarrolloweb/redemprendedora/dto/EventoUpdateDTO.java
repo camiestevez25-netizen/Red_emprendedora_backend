@@ -2,6 +2,8 @@ package com.desarrolloweb.redemprendedora.dto;
 
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.Valid;
 
 import java.math.BigDecimal;
 
@@ -19,8 +21,13 @@ public class EventoUpdateDTO {
     @PositiveOrZero(message = "El precio de la entrada no puede ser negativo")
     private BigDecimal precioEntrada;
 
-    @Size(max = 25, message = "Los metros cuadrados no pueden superar los 25 caracteres")
-    private String metrosCuadrados;
+    @PositiveOrZero(message = "El precio del stand no puede ser negativo")
+    @Digits(integer = 8, fraction = 2, message = "El precio del stand puede tener hasta 8 cifras y 2 decimales")
+    private BigDecimal precioStand;
+
+    // Si viene, se rediseña el mapa (solo si la feria no tiene stands reservados)
+    @Valid
+    private MapaRequestDTO mapa;
 
     private Long idLocalidad;
 
@@ -39,9 +46,11 @@ public class EventoUpdateDTO {
     public BigDecimal getPrecioEntrada() { return precioEntrada; }
     public void setPrecioEntrada(BigDecimal precioEntrada) { this.precioEntrada = precioEntrada; }
 
-    public String getMetrosCuadrados() { return metrosCuadrados; }
+    public BigDecimal getPrecioStand() { return precioStand; }
+    public void setPrecioStand(BigDecimal precioStand) { this.precioStand = precioStand; }
 
-    public void setMetrosCuadrados(String metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
+    public MapaRequestDTO getMapa() { return mapa; }
+    public void setMapa(MapaRequestDTO mapa) { this.mapa = mapa; }
 
     public Long getIdLocalidad() { return idLocalidad; }
     public void setIdLocalidad(Long idLocalidad) { this.idLocalidad = idLocalidad; }

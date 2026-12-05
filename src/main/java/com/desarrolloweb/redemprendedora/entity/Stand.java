@@ -27,6 +27,13 @@ public class Stand {
     @Column(name = "numero_stand", nullable = false)
     private Integer numeroStand;
 
+    // Posición en el mapa. Quedan nulas en los stands creados antes del mapa.
+    @Column(name = "fila")
+    private Integer fila;
+
+    @Column(name = "columna")
+    private Integer columna;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_evento")
     private Evento evento;

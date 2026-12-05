@@ -4,6 +4,9 @@ import com.desarrolloweb.redemprendedora.dto.EventoRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoResponseDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoUpdateDTO;
 import com.desarrolloweb.redemprendedora.service.EventoService;
+import com.desarrolloweb.redemprendedora.dto.MapaResponseDTO;
+import com.desarrolloweb.redemprendedora.service.MapaService;
+
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,9 +22,12 @@ import java.util.Map;
 public class EventoController {
 
     private final EventoService eventoService;
+    private final MapaService mapaService;
 
-    public EventoController(EventoService eventoService) {
+    public EventoController(EventoService eventoService, MapaService mapaService) {
+
         this.eventoService = eventoService;
+        this.mapaService = mapaService;
     }
 
     @PostMapping
@@ -43,6 +49,12 @@ public class EventoController {
     @GetMapping("/{id}")
     public ResponseEntity<EventoResponseDTO> obtenerPorId(@PathVariable Integer id) {
         return ResponseEntity.ok(eventoService.obtenerPorId(id));
+    }
+
+    // Público: lo usan el Detalle de la feria y Gestión de stands para dibujar el mapa
+    @GetMapping("/{id}/mapa")
+    public ResponseEntity<MapaResponseDTO> obtenerMapa(@PathVariable Integer id) {
+        return ResponseEntity.ok(mapaService.obtener(id));
     }
 
     @PutMapping("/{id}")
