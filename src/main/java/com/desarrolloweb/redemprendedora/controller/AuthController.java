@@ -2,6 +2,10 @@ package com.desarrolloweb.redemprendedora.controller;
 
 import com.desarrolloweb.redemprendedora.dto.LoginRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.LoginResponseDTO;
+import com.desarrolloweb.redemprendedora.dto.OlvideContrasenaRequestDTO;
+import com.desarrolloweb.redemprendedora.dto.RestablecerContrasenaRequestDTO;
+import com.desarrolloweb.redemprendedora.service.RecuperacionContrasenaService;
+import java.util.Map;
 import com.desarrolloweb.redemprendedora.entity.Usuario;
 import com.desarrolloweb.redemprendedora.exception.ResourceNotFoundException;
 import com.desarrolloweb.redemprendedora.repository.UsuarioRepository;
@@ -22,13 +26,33 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final UsuarioRepository usuarioRepository;
+    private final RecuperacionContrasenaService recuperacionService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtService jwtService,
-                          UsuarioRepository usuarioRepository) {
+                          UsuarioRepository usuarioRepository,
+                          RecuperacionContrasenaService recuperacionService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.usuarioRepository = usuarioRepository;
+        this.recuperacionService = recuperacionService;
+    }
+
+    // POST /api/auth/olvide-contrasena  { "email": "..." }
+    // Responde siempre lo mismo, exista o no el mail, para no revelar quien esta registrada
+    @PostMapping("/olvide-contrasena")
+    public ResponseEntity<Map<String, String>> olvideContrasena(@Valid @RequestBody OlvideContrasenaRequestDTO dto) {
+        recuperacionService.solicitar(dto.getEmail());
+        return ResponseEntity.ok(Map.of("mensaje",
+                "Si el mail está registrado, te enviamos un link para cambiar la contraseña."));
+    }
+
+    // POST /api/auth/restablecer-contrasena  { "token": "...", "contrasenaNueva": "..." }
+    @PostMapping("/restablecer-contrasena")
+    public ResponseEntity<Map<String, String>> restablecerContrasena(
+            @Valid @RequestBody RestablecerContrasenaRequestDTO dto) {
+        recuperacionService.restablecer(dto.getToken(), dto.getContrasenaNueva());
+        return ResponseEntity.ok(Map.of("mensaje", "Listo, ya podés iniciar sesión con tu contraseña nueva."));
     }
 
     // POST /api/auth/login  { "email": "...", "contrasena": "..." }

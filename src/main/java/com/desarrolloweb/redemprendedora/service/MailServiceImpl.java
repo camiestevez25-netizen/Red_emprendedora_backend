@@ -1,0 +1,122 @@
+package com.desarrolloweb.redemprendedora.service;
+
+import com.desarrolloweb.redemprendedora.entity.Usuario;
+import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
+
+import java.nio.charset.StandardCharsets;
+
+@Service
+public class MailServiceImpl implements MailService {
+
+    private static final Logger log = LoggerFactory.getLogger(MailServiceImpl.class);
+
+    private final JavaMailSender mailSender;
+    private final String remitente;
+    private final String frontendUrl;
+
+    public MailServiceImpl(JavaMailSender mailSender,
+                           @Value("${app.mail.remitente}") String remitente,
+                           @Value("${app.frontend-url}") String frontendUrl) {
+        this.mailSender = mailSender;
+        this.remitente = remitente;
+        this.frontendUrl = frontendUrl;
+    }
+
+    @Async
+    @Override
+    public void enviar(String para, String asunto, String html) {
+        try {
+            MimeMessage mensaje = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mensaje, false, StandardCharsets.UTF_8.name());
+            helper.setFrom(remitente);
+            helper.setTo(para);
+            helper.setSubject(asunto);
+            helper.setText(html, true);
+            mailSender.send(mensaje);
+            log.info("Mail '{}' enviado a {}", asunto, para);
+        } catch (Exception e) {
+            // No cortamos la operacion por un mail que no salio
+            log.error("No se pudo enviar el mail '{}' a {}: {}", asunto, para, e.getMessage());
+        }
+    }
+
+    @Async // se llaman desde otros servicios; enviar() adentro corre en este mismo hilo
+    @Override
+    public void enviarBienvenida(Usuario usuario) {
+        String html = armarPlantilla(
+                "¡Bienvenida a Red Emprendedora, " + usuario.getNombre() + "!",
+                new String[]{
+                        "Tu cuenta ya está creada. Desde ahora podés ver las ferias, reservar tu stand "
+                                + "o publicar tus propias ferias si sos organizadora.",
+                        "Ingresá con el mail " + usuario.getEmail() + " y la contraseña que elegiste."
+                },
+                "Ir a Red Emprendedora", frontendUrl + "/login");
+        enviar(usuario.getEmail(), "¡Bienvenida a Red Emprendedora!", html);
+    }
+
+    @Async // se llaman desde otros servicios; enviar() adentro corre en este mismo hilo
+    @Override
+    public void enviarRecuperacionContrasena(Usuario usuario, String link, long minutosValidez) {
+        String html = armarPlantilla(
+                "Recuperá tu contraseña",
+                new String[]{
+                        "Hola " + usuario.getNombre() + ", recibimos un pedido para cambiar la contraseña de tu cuenta.",
+                        "El link sirve una sola vez y vence en " + minutosValidez + " minutos.",
+                        "Si no lo pediste vos, ignorá este mail: tu contraseña no cambia."
+                },
+                "Elegir contraseña nueva", link);
+        enviar(usuario.getEmail(), "Recuperá tu contraseña de Red Emprendedora", html);
+    }
+
+    @Async // se llaman desde otros servicios; enviar() adentro corre en este mismo hilo
+    @Override
+    public void enviarContrasenaCambiada(Usuario usuario) {
+        String html = armarPlantilla(
+                "Tu contraseña cambió",
+                new String[]{
+                        "Hola " + usuario.getNombre() + ", te avisamos que la contraseña de tu cuenta se cambió recién.",
+                        "Si no fuiste vos, pedí un link nuevo desde \"Olvidé mi contraseña\" para recuperar tu cuenta."
+                },
+                "Iniciar sesión", frontendUrl + "/login");
+        enviar(usuario.getEmail(), "Tu contraseña de Red Emprendedora cambió", html);
+    }
+
+    @Override
+    public String armarPlantilla(String titulo, String[] parrafos, String textoBoton, String linkBoton) {
+        StringBuilder cuerpo = new StringBuilder();
+        for (String parrafo : parrafos) {
+            cuerpo.append("<p style=\"margin:0 0 14px;font-size:15px;line-height:1.5;color:#302F29;\">")
+                    .append(HtmlUtils.htmlEscape(parrafo))
+                    .append("</p>");
+        }
+        String boton = "";
+        if (textoBoton != null && linkBoton != null) {
+            String link = HtmlUtils.htmlEscape(linkBoton);
+            boton = "<p style=\"margin:24px 0 8px;\"><a href=\"" + link + "\" style=\"background:#365B47;"
+                    + "color:#FBF9F4;text-decoration:none;padding:12px 22px;border-radius:8px;"
+                    + "font-weight:bold;display:inline-block;\">" + HtmlUtils.htmlEscape(textoBoton) + "</a></p>"
+                    + "<p style=\"margin:12px 0 0;font-size:12px;color:#706F64;\">Si el botón no funciona, "
+                    + "copiá este link en el navegador:<br><span style=\"word-break:break-all;\">" + link + "</span></p>";
+        }
+        return "<!DOCTYPE html><html><body style=\"margin:0;padding:24px;background:#F4F1E8;"
+                + "font-family:Arial,Helvetica,sans-serif;\">"
+                + "<table role=\"presentation\" width=\"100%\" style=\"max-width:560px;margin:0 auto;"
+                + "background:#FBF9F4;border:1px solid #DDD8CB;border-radius:12px;\"><tr><td style=\"padding:28px;\">"
+                + "<p style=\"margin:0 0 18px;font-size:13px;letter-spacing:1px;color:#718B72;font-weight:bold;\">"
+                + "RED EMPRENDEDORA</p>"
+                + "<h1 style=\"margin:0 0 18px;font-size:22px;color:#365B47;\">" + HtmlUtils.htmlEscape(titulo) + "</h1>"
+                + cuerpo + boton
+                + "</td></tr></table>"
+                + "<p style=\"text-align:center;font-size:12px;color:#706F64;margin-top:16px;\">"
+                + "Este mail se envió automáticamente, no hace falta responderlo.</p>"
+                + "</body></html>";
+    }
+}
