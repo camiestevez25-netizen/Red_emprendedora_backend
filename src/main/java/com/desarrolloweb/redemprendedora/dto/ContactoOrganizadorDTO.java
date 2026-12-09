@@ -1,13 +1,13 @@
 package com.desarrolloweb.redemprendedora.dto;
 
-// Lo único que se muestra de un/a organizador/a a otros/as usuarios/as: su nombre y el telefono.
-// para el botón de WhatsApp del detalle de feria,. Sin email ni direccion
+// Lo único que se muestra de una organizadora a otras usuarias: su nombre y el teléfono
+// para el botón de WhatsApp del detalle de feria. Sin email ni dirección
 public class ContactoOrganizadorDTO {
     private Long idUsuario;
     private String nombre;
     private String telefono;
 
-    public ContactoOrganizadorDTO(){
+    public ContactoOrganizadorDTO() {
     }
 
     public Long getIdUsuario() { return idUsuario; }
