@@ -1,5 +1,6 @@
 package com.desarrolloweb.redemprendedora.controller;
 
+import com.desarrolloweb.redemprendedora.dto.PagoDTOs.CuposEvento;
 import com.desarrolloweb.redemprendedora.dto.StandFiltroDTO;
 import com.desarrolloweb.redemprendedora.dto.StandRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.StandResponseDTO;
@@ -74,7 +75,21 @@ public class StandController {
     // PUT /api/stands/{id}/cancelar-reserva
     @PutMapping("/{id}/cancelar-reserva")
     @PreAuthorize("@seguridad.puedeCancelarReserva(#id, authentication)")
-    public ResponseEntity<StandResponseDTO> cancelarReserva(@PathVariable Integer id) {
-        return ResponseEntity.ok(standService.cancelarReserva(id));
+    public ResponseEntity<StandResponseDTO> cancelarReserva(@PathVariable Integer id,
+                                                            Authentication authentication) {
+        return ResponseEntity.ok(standService.cancelarReserva(id, authentication.getName()));
+    }
+
+    // PUT /api/stands/{id}/rechazar-cancelacion  -> la organizadora rechaza el pedido de cancelación
+    @PutMapping("/{id}/rechazar-cancelacion")
+    @PreAuthorize("@seguridad.esDuenioStand(#id, authentication)")
+    public ResponseEntity<StandResponseDTO> rechazarCancelacion(@PathVariable Integer id) {
+        return ResponseEntity.ok(standService.rechazarCancelacion(id));
+    }
+
+    // GET /api/stands/evento/{idEvento}/cupos  -> cupo por rubro de la feria
+    @GetMapping("/evento/{idEvento}/cupos")
+    public ResponseEntity<CuposEvento> cuposPorEvento(@PathVariable Integer idEvento) {
+        return ResponseEntity.ok(standService.cuposPorEvento(idEvento));
     }
 }

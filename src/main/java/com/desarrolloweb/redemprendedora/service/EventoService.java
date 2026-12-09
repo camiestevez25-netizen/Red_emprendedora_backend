@@ -79,6 +79,7 @@ public class EventoService {
         evento.setPrecioEntrada(precio);
 
         evento.setPrecioStand(dto.getPrecioStand());
+        if (dto.getCupoPorRubro() != null) evento.setCupoPorRubro(dto.getCupoPorRubro());
 
         // Valida el mapa y calcula filas, columnas y m² antes de guardar
         Map<String, TipoCelda> especiales = mapaService.prepararMapa(evento, dto.getMapa());
@@ -159,6 +160,7 @@ public class EventoService {
         }
 
         if (dto.getPrecioEntrada() != null) evento.setPrecioEntrada(dto.getPrecioEntrada());
+        if (dto.getCupoPorRubro() != null) evento.setCupoPorRubro(dto.getCupoPorRubro());
 
         // El precio nuevo se aplica a los stands libres (los reservados mantienen el suyo)
         if (dto.getPrecioStand() != null) {
@@ -287,6 +289,7 @@ public class EventoService {
         dto.setFilasMapa(evento.getFilasMapa());
         dto.setColumnasMapa(evento.getColumnasMapa());
         dto.setPrecioStand(evento.getPrecioStand());
+        dto.setCupoPorRubro(evento.getCupoPorRubro());
 
         // Los eventos creados antes de este cambio no tienen localidad ni organizador
         if (evento.getLocalidad() != null) {
