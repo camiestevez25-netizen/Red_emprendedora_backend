@@ -10,11 +10,12 @@ import com.desarrolloweb.redemprendedora.exception.ResourceNotFoundException;
 import com.desarrolloweb.redemprendedora.repository.LocalidadRepository;
 import com.desarrolloweb.redemprendedora.repository.UsuarioRepository;
 import com.desarrolloweb.redemprendedora.repository.UsuarioRolRepository;
+import com.desarrolloweb.redemprendedora.dto.ContactoOrganizadorDTO;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import java.util.List;
-import java.util.stream.Collectors;
+
 
 @Service
 public class UsuarioServiceImpl implements UsuarioService {
@@ -55,18 +56,24 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
-    public List<UsuarioResponseDTO> listarTodos() {
-        return usuarioRepository.findAll()
-                .stream()
-                .map(this::mapearEntidadADto)
-                .collect(Collectors.toList());
-    }
-
-    @Override
     public UsuarioResponseDTO obtenerPorId(Long id) {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + id));
         return mapearEntidadADto(usuario);
+    }
+
+    // Solo de organizadores: el telefono de una emprendedora no se comparte con nadie
+    @Override
+    public ContactoOrganizadorDTO obtenerContactoOrganizador(Long id) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .filter(u -> u.tieneRol(RolEnum.ORGANIZADOR))
+                .orElseThrow(() -> new ResourceNotFoundException("Organizadora no encontrada con id: " + id));
+
+        ContactoOrganizadorDTO dto = new ContactoOrganizadorDTO();
+        dto.setIdUsuario(usuario.getIdUsuario());
+        dto.setNombre(usuario.getNombre());
+        dto.setTelefono(usuario.getTelefono());
+        return dto;
     }
 
     @Override
