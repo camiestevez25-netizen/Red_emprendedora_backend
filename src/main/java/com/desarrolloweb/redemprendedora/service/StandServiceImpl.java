@@ -199,6 +199,10 @@ public class StandServiceImpl implements StandService {
             throw new BusinessRuleException("No se puede reservar un stand de un evento cancelado");
         }
 
+        if (eventoService.estaFinalizado(evento)) {
+            throw new BusinessRuleException("No se puede reservar un stand de una feria que ya terminó");
+        }
+
         // El usuario que reserva es el logueado (su email sale del token JWT)
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(emailUsuario)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con email: " + emailUsuario));
