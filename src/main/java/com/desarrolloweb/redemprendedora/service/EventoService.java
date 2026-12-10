@@ -55,19 +55,22 @@ public class EventoService {
     private final UsuarioRepository usuarioRepository;
     private final MapaService mapaService;
     private final MailService mailService;
+    private final FotoService fotoService;
 
     public EventoService(EventoRepository eventoRepository,
                          StandRepository standRepository,
                          LocalidadRepository localidadRepository,
                          UsuarioRepository usuarioRepository,
                          MapaService mapaService,
-                         MailService mailService) {
+                         MailService mailService,
+                         FotoService fotoService) {
         this.eventoRepository = eventoRepository;
         this.standRepository = standRepository;
         this.localidadRepository = localidadRepository;
         this.usuarioRepository = usuarioRepository;
         this.mapaService = mapaService;
         this.mailService = mailService;
+        this.fotoService = fotoService;
     }
 
     // @Transactional: si falla la creación de los stands, tampoco se guarda el evento
@@ -217,6 +220,9 @@ public class EventoService {
             return "El evento tiene stands reservados, por eso se canceló en lugar de borrarse. "
                     + "Les avisamos por mail a las emprendedoras que habían reservado";
         }
+
+        // Las fotos también, y además se sacan en Cloudinary para no dejar imagenes sueltas
+        fotoService.borrarTodasDeLaFeria(id);
 
         //Los stands libres y las celdas del mapa no tienen historial: se borran junto con el evento
         mapaService.borrar(id);

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 //Prueba el estado calculado sin levantar Spring ni la base: estadoActual no usa los repositorios
 class EventoServiceEstadoTest {
 
-    private final EventoService servicio = new EventoService(null, null, null, null, null, null);
+    private final EventoService servicio = new EventoService(null, null, null, null, null, null, null);
     private final LocalDate hoy = LocalDate.of(2026, 12, 9);
 
     private Evento feria(String estado, String fechaFin) {
