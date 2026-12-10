@@ -15,6 +15,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
+import com.desarrolloweb.redemprendedora.enums.Rubro;
+import com.desarrolloweb.redemprendedora.exception.BusinessRuleException;
 
 @Service
 public class UsuarioServiceImpl implements UsuarioService {
@@ -105,7 +107,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuario.setTelefono(dto.getTelefono());
         usuario.setDireccion(dto.getDireccion());
         usuario.setNombreEmprendimiento(dto.getNombreEmprendimiento());
-        usuario.setTipoEmprendimiento(dto.getTipoEmprendimiento());
+        usuario.setTipoEmprendimiento(validarRubro(dto));
         usuario.setInstagram(dto.getInstagram());
         // Roles y localidad son obligatorios (lo valida el DTO), nunca quedan en null
         usuario.getRoles().clear();
@@ -119,6 +121,26 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Localidad no encontrada con id: " + dto.getIdLocalidad()));
         usuario.setLocalidad(localidad);
+    }
+
+    // El rubro tiene que ser uno de la lista (enum Rubro). Es obligatorio para las emprendedoras
+    // porque el cupo por rubro de cada feria cuenta los stands por este dato.
+    // Si la usuaria no es emprendedora, no se guarda rubro.
+    private String validarRubro(UsuarioRequestDTO dto) {
+        String texto = dto.getTipoEmprendimiento();
+        boolean esEmprendedora = dto.getRoles() != null && dto.getRoles().contains(RolEnum.EMPRENDEDOR);
+
+        if (!esEmprendedora) {
+            return null; // solo las emprendedoras tienen rubro (igual que en el Registro)
+        }
+        if (texto == null || texto.isBlank()) {
+            throw new BusinessRuleException("Elegí el tipo de emprendimiento (rubro)");
+        }
+        return Rubro.buscar(texto)
+                .map(Rubro::getNombre)
+                .orElseThrow(() -> new BusinessRuleException(
+                        "El tipo de emprendimiento '" + texto.trim() + "' no es válido. Opciones: "
+                                + String.join(", ", Rubro.nombres())));
     }
 
     private UsuarioResponseDTO mapearEntidadADto(Usuario usuario) {

@@ -47,11 +47,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login",
-                                "/api/auth/olvide-contrasena", "/api/auth/restablecer-contrasena").permitAll()                        .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
+                                "/api/auth/olvide-contrasena", "/api/auth/restablecer-contrasena").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
                         // Cualquier visitante puede ver ferias, localidad y stands (solo lectura)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/eventos", "/api/eventos/**",
                                 "/api/localidades", "/api/localidades/**",
+                                "/api/rubros",
                                 "/api/stands", "/api/stands/**").permitAll()
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/stands/*/reservar",
