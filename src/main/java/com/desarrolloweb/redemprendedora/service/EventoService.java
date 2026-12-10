@@ -4,6 +4,7 @@ import com.desarrolloweb.redemprendedora.dto.EventoRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoResponseDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoUpdateDTO;
 import com.desarrolloweb.redemprendedora.entity.Evento;
+import com.desarrolloweb.redemprendedora.entity.Stand;
 import com.desarrolloweb.redemprendedora.repository.StandRepository;
 import com.desarrolloweb.redemprendedora.enums.EstadoEvento;
 import com.desarrolloweb.redemprendedora.exception.ResourceNotFoundException;
@@ -24,6 +25,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -51,17 +54,20 @@ public class EventoService {
     private final LocalidadRepository localidadRepository;
     private final UsuarioRepository usuarioRepository;
     private final MapaService mapaService;
+    private final MailService mailService;
 
     public EventoService(EventoRepository eventoRepository,
                          StandRepository standRepository,
                          LocalidadRepository localidadRepository,
                          UsuarioRepository usuarioRepository,
-                         MapaService mapaService) {
+                         MapaService mapaService,
+                         MailService mailService) {
         this.eventoRepository = eventoRepository;
         this.standRepository = standRepository;
         this.localidadRepository = localidadRepository;
         this.usuarioRepository = usuarioRepository;
         this.mapaService = mapaService;
+        this.mailService = mailService;
     }
 
     // @Transactional: si falla la creación de los stands, tampoco se guarda el evento
@@ -199,10 +205,17 @@ public class EventoService {
     public String eliminar(Integer id) {
         Evento evento = buscarOFallar(id);
 
+        // Si ya estaba cancelada no se vuelve a avisar a las emprendedoras
+        if (EstadoEvento.CANCELADO.getValor().equals(evento.getEstado())) {
+            return "La feria ya estaba cancelada";
+        }
+
         if (tieneStandsReservados(evento)) {
             evento.setEstado(EstadoEvento.CANCELADO.getValor());
             eventoRepository.save(evento);
-            return "El evento tiene stands reservados, por eso se canceló en lugar de borrarse";
+            avisarCancelacion(evento);
+            return "El evento tiene stands reservados, por eso se canceló en lugar de borrarse. "
+                    + "Les avisamos por mail a las emprendedoras que habían reservado";
         }
 
         //Los stands libres y las celdas del mapa no tienen historial: se borran junto con el evento
@@ -239,6 +252,46 @@ public class EventoService {
             eventoRepository.save(evento);
         }
     }
+
+    // Un mail por emprendedora, con todos los stands que había reservado en la feria
+    private void avisarCancelacion(Evento evento) {
+        // Se agrupan por id de la usuaria: si reservó varios stands, le llega un solo mail
+        Map<Long, List<Stand>> standsPorUsuaria = standRepository.findOcupadosByEventoId(evento.getIdEvento())
+                .stream()
+                .filter(stand -> stand.getUsuario() != null)
+                .sorted(Comparator.comparing(Stand::getNumeroStand))
+                .collect(Collectors.groupingBy(stand -> stand.getUsuario().getIdUsuario(),
+                        LinkedHashMap::new, Collectors.toList()));
+
+        String cuandoYDonde = fechasParaMostrar(evento)
+                + (evento.getLocalidad() != null ? " en " + evento.getLocalidad().getNombreLocalidad() : "");
+
+        standsPorUsuaria.values().forEach(stands -> mailService.enviarFeriaCancelada(
+                stands.get(0).getUsuario().getEmail(),
+                stands.get(0).getUsuario().getNombre(),
+                evento.getNombre(),
+                cuandoYDonde,
+                stands.stream().map(Stand::getNumeroStand).toList()));
+    }
+
+    // "el 15/12/2026" o "del 15/12/2026 al 16/12/2026"
+    private String fechasParaMostrar(Evento evento) {
+        String inicio = fechaParaMostrar(evento.getFechaInicio());
+        String fin = fechaParaMostrar(evento.getFechaFin());
+        return inicio.equals(fin) ? "el " + inicio : "del " + inicio + " al " + fin;
+    }
+
+    private String fechaParaMostrar(String fecha) {
+        if (fecha == null) {
+            return "";
+        }
+        try {
+            return LocalDate.parse(fecha.trim(), FORMATO_FECHA).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (DateTimeParseException e) {
+            return fecha; // fecha vieja mal cargada: se muestra como está
+        }
+    }
+
 
     private boolean tieneStandsReservados(Evento evento) {
         return standRepository.countOcupadosByEventoId(evento.getIdEvento()) > 0;

@@ -1,6 +1,7 @@
 package com.desarrolloweb.redemprendedora.service;
 
 import com.desarrolloweb.redemprendedora.entity.Usuario;
+import java.util.List;
 
 /**
  * Servicio de mail compartido. Todas los mails del sistema pasan por aca.
@@ -28,4 +29,12 @@ public interface MailService {
     void enviarRecuperacionContrasena(Usuario usuario, String link, long minutosValidez);
 
     void enviarContrasenaCambiada(Usuario usuario);
+
+    /**
+     * Aviso a una emprededora de que se canceló una feria donde tenia stands reservados.
+     * Recibe textos y no entiedades porque corre en otro hilo, fuera de la transaccion.
+     * @param cuandoYDonde por ejempo "el 15/12/2026" en Rojas"
+     */
+    void enviarFeriaCancelada(String para, String nombre, String nombreFeria, String cuandoYDonde,
+                              List<Integer> numerosStand);
 }
