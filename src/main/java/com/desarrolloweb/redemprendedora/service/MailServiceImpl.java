@@ -1,47 +1,81 @@
 package com.desarrolloweb.redemprendedora.service;
 
 import com.desarrolloweb.redemprendedora.entity.Usuario;
-import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.HtmlUtils;
 
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
+/**
+ * Manda los mails con la API de Brevo (POST https://api.brevo.com/v3/smtp/email).
+ * Usamos la API por HTTPS y no SMTP porque Railway bloquea SMTP en el plan gratis.
+ */
 @Service
 public class MailServiceImpl implements MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailServiceImpl.class);
+    private static final String URL_BREVO = "https://api.brevo.com/v3";
 
-    private final JavaMailSender mailSender;
-    private final String remitente;
+    private final RestClient brevo;
+    private final String apiKey;
+    private final String remitenteEmail;
+    private final String remitenteNombre;
     private final String frontendUrl;
 
-    public MailServiceImpl(JavaMailSender mailSender,
-                           @Value("${app.mail.remitente}") String remitente,
+    public MailServiceImpl(@Value("${app.mail.brevo-api-key}") String apiKey,
+                           @Value("${app.mail.remitente-email}") String remitenteEmail,
+                           @Value("${app.mail.remitente-nombre}") String remitenteNombre,
                            @Value("${app.frontend-url}") String frontendUrl) {
-        this.mailSender = mailSender;
-        this.remitente = remitente;
+        this.apiKey = apiKey;
+        this.remitenteEmail = remitenteEmail;
+        this.remitenteNombre = remitenteNombre;
         this.frontendUrl = frontendUrl;
+
+        // Tiempos maximos para no dejar colgado el hilo si Brevo no responde
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        JdkClientHttpRequestFactory fabrica = new JdkClientHttpRequestFactory(http);
+        fabrica.setReadTimeout(Duration.ofSeconds(15));
+        this.brevo = RestClient.builder().baseUrl(URL_BREVO).requestFactory(fabrica).build();
     }
 
     @Async
     @Override
     public void enviar(String para, String asunto, String html) {
+        if (apiKey == null || apiKey.isBlank() || remitenteEmail == null || remitenteEmail.isBlank()) {
+            log.warn("Mail '{}' a {} NO enviado: faltan BREVO_API_KEY o MAIL_FROM_EMAIL en el .env", asunto, para);
+            return;
+        }
+        // Formato que pide Brevo: remitente, destinatarios, asunto y contenido HTML
+        Map<String, Object> cuerpo = Map.of(
+                "sender", Map.of("name", remitenteNombre, "email", remitenteEmail),
+                "to", List.of(Map.of("email", para)),
+                "subject", asunto,
+                "htmlContent", html);
         try {
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, false, StandardCharsets.UTF_8.name());
-            helper.setFrom(remitente);
-            helper.setTo(para);
-            helper.setSubject(asunto);
-            helper.setText(html, true);
-            mailSender.send(mensaje);
+            brevo.post()
+                    .uri("/smtp/email")
+                    .header("api-key", apiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(cuerpo)
+                    .retrieve()
+                    .toBodilessEntity();
             log.info("Mail '{}' enviado a {}", asunto, para);
+        } catch (RestClientResponseException e) {
+            // Brevo explica el error en la respuesta (ej: remitente no verificado, api key invalida)
+            log.error("Brevo rechazo el mail '{}' a {}: {} {}", asunto, para,
+                    e.getStatusCode(), e.getResponseBodyAsString());
         } catch (Exception e) {
             // No cortamos la operacion por un mail que no salio
             log.error("No se pudo enviar el mail '{}' a {}: {}", asunto, para, e.getMessage());
