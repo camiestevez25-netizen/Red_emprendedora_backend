@@ -17,6 +17,10 @@ public class Localidad {
     @Column(name = "provincia_localidad", nullable = false, length = 50)
     private String provinciaLocalidad;
 
+    // Partido al que pertenece (ej: "Rojas"). Distingue localidades con el mismo nombre.
+    @Column(name = "partido", length = 50)
+    private String partido;
+
     public Localidad() {}
 
     public Long getIdLocalidad() { return idLocalidad; }
@@ -27,4 +31,8 @@ public class Localidad {
 
     public String getProvinciaLocalidad() { return provinciaLocalidad; }
     public void setProvinciaLocalidad(String provinciaLocalidad) { this.provinciaLocalidad = provinciaLocalidad; }
+
+    public String getPartido() { return partido; }
+    public void setPartido(String partido) { this.partido = partido; }
+
 }
