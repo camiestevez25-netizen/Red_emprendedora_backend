@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
@@ -35,6 +36,10 @@ public class EventoService {
     // Acepta "2026-9-20" y "2026-09-20", pero rechaza fechas inexistentes como 2026-02-31 o 2026-09-119
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("uuuu-M-d").withResolverStyle(ResolverStyle.STRICT);
+
+    // Las ferias son en Argentina: "hoy" es el día de acá, no el del servidor (Railway usa UTC)
+    private static final ZoneId ZONA_ARGENTINA =
+            ZoneId.of("America/Argentina/Buenos_Aires");
 
     // Palabras que quedan en minúscula dentro del nombre (salvo que sean la primera)
     private static final Set<String> PALABRAS_MENORES = Set.of(
@@ -90,18 +95,21 @@ public class EventoService {
     }
 
     public List<EventoResponseDTO> listar(String estado, Long idLocalidad, Long idUsuario) {
-        List<Evento> eventos;
+        EstadoEvento estadoEvento = null;
         if (estado != null && !estado.isBlank()) {
-            EstadoEvento estadoEvento = EstadoEvento.buscarPorValor(estado);
+            estadoEvento = EstadoEvento.buscarPorValor(estado);
             if (estadoEvento == null) {
                 throw new OperacionInvalidadException("El estado '" + estado + "' no es válido. Los estados válidos son: " + EstadoEvento.valoresValidos());
             }
-            eventos = eventoRepository.findByEstadoIgnoreCase(estadoEvento.getValor());
-        } else {
-            eventos = eventoRepository.findAll();
         }
 
-        return eventos.stream()
+        // Se filtra por el estao calculado (no el guardao): una feria Activa que ya terminó cuenta como Finalizada.
+        String estadoBuscado = (estadoEvento == null) ? null : estadoEvento.getValor();
+        LocalDate hoy = LocalDate.now(ZONA_ARGENTINA);
+
+        return eventoRepository.findAll().stream()
+                .filter(e -> estadoBuscado == null || estadoBuscado.equals(estadoActual(e, hoy)))
+
                 // Si mandan idLocalidad, quedan solo los eventos de esa localidad
                 .filter(e -> idLocalidad == null
                         || (e.getLocalidad() != null && e.getLocalidad().getIdLocalidad().equals(idLocalidad)))
@@ -272,13 +280,35 @@ public class EventoService {
         return resultado.toString();
     }
 
+    // true si la fecha de fin ya pasó ( y no está cancelada). Lo usa StandService para no dejar reservar
+    public boolean estaFinalizado(Evento evento) {
+        return EstadoEvento.FINALIZADO.getValor().equals(estadoActual(evento, LocalDate.now(ZONA_ARGENTINA)));
+    }
+
+    // El estado que se muestra el guardado, salvo que la feria ya haya terminado.
+    // Cancelado tiene prioridad: una feria cancelada sigue cancelada aunque haya pasado la fecha
+    String estadoActual(Evento evento, LocalDate hoy) {
+        if (EstadoEvento.CANCELADO.getValor().equals(evento.getEstado()) || evento.getFechaFin() == null) {
+            return evento.getEstado();
+        }
+        try {
+            LocalDate fin = LocalDate.parse(evento.getFechaFin().trim(), FORMATO_FECHA);
+            if (fin.isBefore(hoy)) {
+                return EstadoEvento.FINALIZADO.getValor();
+            }
+        } catch (DateTimeParseException e) {
+            // Fecha vieja mal cargadda: se muestra el estado guardado
+        }
+        return evento.getEstado();
+    }
+
     private EventoResponseDTO mapearAResponse(Evento evento) {
         EventoResponseDTO dto = new EventoResponseDTO();
         dto.setId(evento.getIdEvento());
         dto.setNombre(evento.getNombre());
         dto.setFechaInicio(evento.getFechaInicio());
         dto.setFechaFin(evento.getFechaFin());
-        dto.setEstado(evento.getEstado());
+        dto.setEstado(estadoActual(evento, LocalDate.now(ZONA_ARGENTINA)));
         dto.setPrecioEntrada(evento.getPrecioEntrada());
 
         boolean gratuita = evento.getPrecioEntrada().compareTo(BigDecimal.ZERO) == 0;

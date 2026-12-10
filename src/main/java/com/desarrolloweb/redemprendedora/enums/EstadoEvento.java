@@ -6,7 +6,8 @@ import java.util.stream.Collectors;
 public enum EstadoEvento {
     ACTIVO("Activo"),
     AGOTADO("Agotado"),
-    CANCELADO("Cancelado");
+    CANCELADO("Cancelado"),
+    FINALIZADO("Finalizado");
 
     private final String valor;
 
@@ -29,7 +30,7 @@ public enum EstadoEvento {
         return null;
     }
 
-    // Devuelve "Activo, Agotado, Cancelado", para usar en los mensajes de error
+    // Devuelve "Activo, Agotado, Cancelado y Finalizado", para usar en los mensajes de error
     public static String valoresValidos() {
         return Arrays.stream(values())
                 .map(EstadoEvento::getValor)

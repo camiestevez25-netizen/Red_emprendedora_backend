@@ -46,7 +46,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login",
+                                "/api/auth/olvide-contrasena", "/api/auth/restablecer-contrasena").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
                         // Mercado Pago avisa los pagos acá, sin token
                         .requestMatchers(HttpMethod.POST, "/api/pagos/webhook").permitAll()

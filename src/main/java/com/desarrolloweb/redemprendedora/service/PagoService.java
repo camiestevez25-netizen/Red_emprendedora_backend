@@ -47,7 +47,7 @@ public class PagoService {
                        StandService standService,
                        @Value("${mp.access-token:}") String accessToken,
                        @Value("${mp.notification-url:}") String notificationUrl,
-                       @Value("${app.front-url:http://localhost:4200}") String frontUrl) {
+                       @Value("${app.frontend-url:http://localhost:4200}") String frontUrl) {
         this.standRepository = standRepository;
         this.standService = standService;
         this.accessToken = accessToken;

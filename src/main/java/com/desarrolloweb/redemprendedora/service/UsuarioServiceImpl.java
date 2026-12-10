@@ -23,8 +23,10 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final LocalidadRepository localidadRepository;
     private final UsuarioRolRepository usuarioRolRepository;
     private final PasswordEncoder passwordEncoder;
+    private final MailService mailService;
 
-    public UsuarioServiceImpl(UsuarioRepository usuarioRepository, LocalidadRepository localidadRepository, UsuarioRolRepository usuarioRolRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioServiceImpl(UsuarioRepository usuarioRepository, LocalidadRepository localidadRepository, UsuarioRolRepository usuarioRolRepository, PasswordEncoder passwordEncoder, MailService mailService) {
+        this.mailService = mailService;
         this.usuarioRepository = usuarioRepository;
         this.localidadRepository = localidadRepository;
         this.usuarioRolRepository = usuarioRolRepository;
@@ -47,7 +49,9 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuario.setEmail(email);
         usuario.setContrasena(passwordEncoder.encode(dto.getContrasena()));
 
-        return mapearEntidadADto(usuarioRepository.save(usuario));
+        Usuario guardado = usuarioRepository.save(usuario);
+        mailService.enviarBienvenida(guardado);
+        return mapearEntidadADto(guardado);
     }
 
     @Override
