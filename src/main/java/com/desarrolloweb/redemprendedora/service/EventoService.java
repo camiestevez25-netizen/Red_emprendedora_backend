@@ -4,6 +4,7 @@ import com.desarrolloweb.redemprendedora.dto.EventoRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoResponseDTO;
 import com.desarrolloweb.redemprendedora.dto.EventoUpdateDTO;
 import com.desarrolloweb.redemprendedora.entity.Evento;
+import com.desarrolloweb.redemprendedora.entity.Stand;
 import com.desarrolloweb.redemprendedora.repository.StandRepository;
 import com.desarrolloweb.redemprendedora.enums.EstadoEvento;
 import com.desarrolloweb.redemprendedora.exception.ResourceNotFoundException;
@@ -20,9 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -36,6 +40,10 @@ public class EventoService {
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("uuuu-M-d").withResolverStyle(ResolverStyle.STRICT);
 
+    // Las ferias son en Argentina: "hoy" es el día de acá, no el del servidor (Railway usa UTC)
+    private static final ZoneId ZONA_ARGENTINA =
+            ZoneId.of("America/Argentina/Buenos_Aires");
+
     // Palabras que quedan en minúscula dentro del nombre (salvo que sean la primera)
     private static final Set<String> PALABRAS_MENORES = Set.of(
             "de", "del", "la", "las", "el", "los", "y", "e", "o", "u",
@@ -46,17 +54,20 @@ public class EventoService {
     private final LocalidadRepository localidadRepository;
     private final UsuarioRepository usuarioRepository;
     private final MapaService mapaService;
+    private final MailService mailService;
 
     public EventoService(EventoRepository eventoRepository,
                          StandRepository standRepository,
                          LocalidadRepository localidadRepository,
                          UsuarioRepository usuarioRepository,
-                         MapaService mapaService) {
+                         MapaService mapaService,
+                         MailService mailService) {
         this.eventoRepository = eventoRepository;
         this.standRepository = standRepository;
         this.localidadRepository = localidadRepository;
         this.usuarioRepository = usuarioRepository;
         this.mapaService = mapaService;
+        this.mailService = mailService;
     }
 
     // @Transactional: si falla la creación de los stands, tampoco se guarda el evento
@@ -79,6 +90,7 @@ public class EventoService {
         evento.setPrecioEntrada(precio);
 
         evento.setPrecioStand(dto.getPrecioStand());
+        if (dto.getCupoPorRubro() != null) evento.setCupoPorRubro(dto.getCupoPorRubro());
 
         // Valida el mapa y calcula filas, columnas y m² antes de guardar
         Map<String, TipoCelda> especiales = mapaService.prepararMapa(evento, dto.getMapa());
@@ -89,18 +101,21 @@ public class EventoService {
     }
 
     public List<EventoResponseDTO> listar(String estado, Long idLocalidad, Long idUsuario) {
-        List<Evento> eventos;
+        EstadoEvento estadoEvento = null;
         if (estado != null && !estado.isBlank()) {
-            EstadoEvento estadoEvento = EstadoEvento.buscarPorValor(estado);
+            estadoEvento = EstadoEvento.buscarPorValor(estado);
             if (estadoEvento == null) {
                 throw new OperacionInvalidadException("El estado '" + estado + "' no es válido. Los estados válidos son: " + EstadoEvento.valoresValidos());
             }
-            eventos = eventoRepository.findByEstadoIgnoreCase(estadoEvento.getValor());
-        } else {
-            eventos = eventoRepository.findAll();
         }
 
-        return eventos.stream()
+        // Se filtra por el estao calculado (no el guardao): una feria Activa que ya terminó cuenta como Finalizada.
+        String estadoBuscado = (estadoEvento == null) ? null : estadoEvento.getValor();
+        LocalDate hoy = LocalDate.now(ZONA_ARGENTINA);
+
+        return eventoRepository.findAll().stream()
+                .filter(e -> estadoBuscado == null || estadoBuscado.equals(estadoActual(e, hoy)))
+
                 // Si mandan idLocalidad, quedan solo los eventos de esa localidad
                 .filter(e -> idLocalidad == null
                         || (e.getLocalidad() != null && e.getLocalidad().getIdLocalidad().equals(idLocalidad)))
@@ -159,6 +174,7 @@ public class EventoService {
         }
 
         if (dto.getPrecioEntrada() != null) evento.setPrecioEntrada(dto.getPrecioEntrada());
+        if (dto.getCupoPorRubro() != null) evento.setCupoPorRubro(dto.getCupoPorRubro());
 
         // El precio nuevo se aplica a los stands libres (los reservados mantienen el suyo)
         if (dto.getPrecioStand() != null) {
@@ -189,10 +205,17 @@ public class EventoService {
     public String eliminar(Integer id) {
         Evento evento = buscarOFallar(id);
 
+        // Si ya estaba cancelada no se vuelve a avisar a las emprendedoras
+        if (EstadoEvento.CANCELADO.getValor().equals(evento.getEstado())) {
+            return "La feria ya estaba cancelada";
+        }
+
         if (tieneStandsReservados(evento)) {
             evento.setEstado(EstadoEvento.CANCELADO.getValor());
             eventoRepository.save(evento);
-            return "El evento tiene stands reservados, por eso se canceló en lugar de borrarse";
+            avisarCancelacion(evento);
+            return "El evento tiene stands reservados, por eso se canceló en lugar de borrarse. "
+                    + "Les avisamos por mail a las emprendedoras que habían reservado";
         }
 
         //Los stands libres y las celdas del mapa no tienen historial: se borran junto con el evento
@@ -229,6 +252,46 @@ public class EventoService {
             eventoRepository.save(evento);
         }
     }
+
+    // Un mail por emprendedora, con todos los stands que había reservado en la feria
+    private void avisarCancelacion(Evento evento) {
+        // Se agrupan por id de la usuaria: si reservó varios stands, le llega un solo mail
+        Map<Long, List<Stand>> standsPorUsuaria = standRepository.findOcupadosByEventoId(evento.getIdEvento())
+                .stream()
+                .filter(stand -> stand.getUsuario() != null)
+                .sorted(Comparator.comparing(Stand::getNumeroStand))
+                .collect(Collectors.groupingBy(stand -> stand.getUsuario().getIdUsuario(),
+                        LinkedHashMap::new, Collectors.toList()));
+
+        String cuandoYDonde = fechasParaMostrar(evento)
+                + (evento.getLocalidad() != null ? " en " + evento.getLocalidad().getNombreLocalidad() : "");
+
+        standsPorUsuaria.values().forEach(stands -> mailService.enviarFeriaCancelada(
+                stands.get(0).getUsuario().getEmail(),
+                stands.get(0).getUsuario().getNombre(),
+                evento.getNombre(),
+                cuandoYDonde,
+                stands.stream().map(Stand::getNumeroStand).toList()));
+    }
+
+    // "el 15/12/2026" o "del 15/12/2026 al 16/12/2026"
+    private String fechasParaMostrar(Evento evento) {
+        String inicio = fechaParaMostrar(evento.getFechaInicio());
+        String fin = fechaParaMostrar(evento.getFechaFin());
+        return inicio.equals(fin) ? "el " + inicio : "del " + inicio + " al " + fin;
+    }
+
+    private String fechaParaMostrar(String fecha) {
+        if (fecha == null) {
+            return "";
+        }
+        try {
+            return LocalDate.parse(fecha.trim(), FORMATO_FECHA).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (DateTimeParseException e) {
+            return fecha; // fecha vieja mal cargada: se muestra como está
+        }
+    }
+
 
     private boolean tieneStandsReservados(Evento evento) {
         return standRepository.countOcupadosByEventoId(evento.getIdEvento()) > 0;
@@ -270,13 +333,35 @@ public class EventoService {
         return resultado.toString();
     }
 
+    // true si la fecha de fin ya pasó ( y no está cancelada). Lo usa StandService para no dejar reservar
+    public boolean estaFinalizado(Evento evento) {
+        return EstadoEvento.FINALIZADO.getValor().equals(estadoActual(evento, LocalDate.now(ZONA_ARGENTINA)));
+    }
+
+    // El estado que se muestra el guardado, salvo que la feria ya haya terminado.
+    // Cancelado tiene prioridad: una feria cancelada sigue cancelada aunque haya pasado la fecha
+    String estadoActual(Evento evento, LocalDate hoy) {
+        if (EstadoEvento.CANCELADO.getValor().equals(evento.getEstado()) || evento.getFechaFin() == null) {
+            return evento.getEstado();
+        }
+        try {
+            LocalDate fin = LocalDate.parse(evento.getFechaFin().trim(), FORMATO_FECHA);
+            if (fin.isBefore(hoy)) {
+                return EstadoEvento.FINALIZADO.getValor();
+            }
+        } catch (DateTimeParseException e) {
+            // Fecha vieja mal cargadda: se muestra el estado guardado
+        }
+        return evento.getEstado();
+    }
+
     private EventoResponseDTO mapearAResponse(Evento evento) {
         EventoResponseDTO dto = new EventoResponseDTO();
         dto.setId(evento.getIdEvento());
         dto.setNombre(evento.getNombre());
         dto.setFechaInicio(evento.getFechaInicio());
         dto.setFechaFin(evento.getFechaFin());
-        dto.setEstado(evento.getEstado());
+        dto.setEstado(estadoActual(evento, LocalDate.now(ZONA_ARGENTINA)));
         dto.setPrecioEntrada(evento.getPrecioEntrada());
 
         boolean gratuita = evento.getPrecioEntrada().compareTo(BigDecimal.ZERO) == 0;
@@ -287,6 +372,7 @@ public class EventoService {
         dto.setFilasMapa(evento.getFilasMapa());
         dto.setColumnasMapa(evento.getColumnasMapa());
         dto.setPrecioStand(evento.getPrecioStand());
+        dto.setCupoPorRubro(evento.getCupoPorRubro());
 
         // Los eventos creados antes de este cambio no tienen localidad ni organizador
         if (evento.getLocalidad() != null) {

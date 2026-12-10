@@ -1,5 +1,7 @@
 package com.desarrolloweb.redemprendedora.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Digits;
@@ -25,6 +27,10 @@ public class EventoUpdateDTO {
     @Digits(integer = 8, fraction = 2, message = "El precio del stand puede tener hasta 8 cifras y 2 decimales")
     private BigDecimal precioStand;
 
+    @Min(value = 1, message = "El cupo por rubro tiene que ser al menos 1")
+    @Max(value = 100, message = "El cupo por rubro no puede superar 100")
+    private Integer cupoPorRubro;
+
     // Si viene, se rediseña el mapa (solo si la feria no tiene stands reservados)
     @Valid
     private MapaRequestDTO mapa;
@@ -48,6 +54,9 @@ public class EventoUpdateDTO {
 
     public BigDecimal getPrecioStand() { return precioStand; }
     public void setPrecioStand(BigDecimal precioStand) { this.precioStand = precioStand; }
+
+    public Integer getCupoPorRubro() { return cupoPorRubro; }
+    public void setCupoPorRubro(Integer cupoPorRubro) { this.cupoPorRubro = cupoPorRubro; }
 
     public MapaRequestDTO getMapa() { return mapa; }
     public void setMapa(MapaRequestDTO mapa) { this.mapa = mapa; }

@@ -3,10 +3,12 @@ package com.desarrolloweb.redemprendedora.controller;
 import com.desarrolloweb.redemprendedora.dto.UsuarioRequestDTO;
 import com.desarrolloweb.redemprendedora.dto.UsuarioResponseDTO;
 import com.desarrolloweb.redemprendedora.service.UsuarioService;
+import com.desarrolloweb.redemprendedora.dto.ContactoOrganizadorDTO;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
+
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -26,15 +28,19 @@ public class UsuarioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
-    @GetMapping
-    public ResponseEntity<List<UsuarioResponseDTO>> listarTodos() {
-        return ResponseEntity.ok(usuarioService.listarTodos());
-    }
-
+    // Los datos completos (email, telefono, direccion) solo los ve la misma usuaria (Perfil)
     @GetMapping("/{id}")
+    @PreAuthorize("@seguridad.esMismoUsuario(#id, authentication)")
     public ResponseEntity<UsuarioResponseDTO> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.obtenerPorId(id));
     }
+
+    // Nombre y telefono de una organizadora, para el whatsapp del detalle de feria (con sesion)
+    @GetMapping("/{id}/contacto")
+    public ResponseEntity<ContactoOrganizadorDTO> obtenerContacto(@PathVariable Long id) {
+        return ResponseEntity.ok(usuarioService.obtenerContactoOrganizador(id));
+    }
+
 
     // Cada usuario solo puede editar su propia cuenta
     @PutMapping("/{id}")

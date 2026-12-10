@@ -16,6 +16,7 @@ public class EventoResponseDTO {
     private Integer filasMapa;
     private Integer columnasMapa;
     private BigDecimal precioStand;
+    private Integer cupoPorRubro;
     private Long idLocalidad;
     private String nombreLocalidad;
     private Long idUsuario;
@@ -60,6 +61,9 @@ public class EventoResponseDTO {
 
     public BigDecimal getPrecioStand() { return precioStand; }
     public void setPrecioStand(BigDecimal precioStand) { this.precioStand = precioStand; }
+
+    public Integer getCupoPorRubro() { return cupoPorRubro; }
+    public void setCupoPorRubro(Integer cupoPorRubro) { this.cupoPorRubro = cupoPorRubro; }
 
     public Long getIdLocalidad() { return idLocalidad; }
     public void setIdLocalidad(Long idLocalidad) { this.idLocalidad = idLocalidad; }

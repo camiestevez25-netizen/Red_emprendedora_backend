@@ -49,6 +49,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login",
                                 "/api/auth/olvide-contrasena", "/api/auth/restablecer-contrasena").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
+                        // Mercado Pago avisa los pagos acá, sin token
+                        .requestMatchers(HttpMethod.POST, "/api/pagos/webhook").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/pagos/stand/*/preferencia")
+                        .hasAnyRole("EMPRENDEDOR", "ORGANIZADOR")
                         // Cualquier visitante puede ver ferias, localidad y stands (solo lectura)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/eventos", "/api/eventos/**",

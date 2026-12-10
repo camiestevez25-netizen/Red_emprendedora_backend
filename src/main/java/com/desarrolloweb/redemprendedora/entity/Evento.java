@@ -41,6 +41,10 @@ public class Evento {
     @Column(name = "precio_stand", precision = 10, scale = 2)
     private BigDecimal precioStand;
 
+    // Máximo de stands del mismo rubro por feria (lo puede cambiar la organizadora). Igual al DEFAULT de la base
+    @Column(name = "cupo_por_rubro", nullable = false)
+    private Integer cupoPorRubro = 3;
+
     @ManyToOne
     @JoinColumn(name = "id_localidad")
     private Localidad localidad;
@@ -51,6 +55,9 @@ public class Evento {
 
     public Evento() {
     }
+
+    public Integer getCupoPorRubro() { return cupoPorRubro; }
+    public void setCupoPorRubro(Integer cupoPorRubro) { this.cupoPorRubro = cupoPorRubro; }
 
     public Integer getIdEvento() { return idEvento; }
     public void setIdEvento(Integer idEvento) { this.idEvento = idEvento; }

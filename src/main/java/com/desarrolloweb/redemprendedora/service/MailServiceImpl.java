@@ -16,6 +16,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Manda los mails con la API de Brevo (POST https://api.brevo.com/v3/smtp/email).
@@ -121,6 +122,33 @@ public class MailServiceImpl implements MailService {
                 },
                 "Iniciar sesión", frontendUrl + "/login");
         enviar(usuario.getEmail(), "Tu contraseña de Red Emprendedora cambió", html);
+    }
+
+    @Async // se llaman desde otros servicios; enviar() adentro corre en este mismo hilo
+    @Override
+    public void enviarFeriaCancelada(String para, String nombre, String nombreFeria, String cuandoYDonde,
+                                     List<Integer> numerosStand) {
+        String reservas = numerosStand.size() == 1
+                ? "Tenías reservado el stand " + numerosStand.get(0) + ". Esa reserva ya no tiene efecto."
+                : "Tenías reservados los stands " + unirConY(numerosStand) + ". Esas reservas ya no tienen efecto.";
+        String html = armarPlantilla(
+                "Se canceló \"" + nombreFeria + "\"",
+                new String[]{
+                        "Hola " + nombre + ", te avisamos que la organizadora canceló la feria \""
+                                + nombreFeria + "\", que se iba a hacer " + cuandoYDonde + ".",
+                        reservas,
+                        "Si ya habías pagado, comunicate con la organizadora para coordinar la devolución."
+                },
+                "Ver otras ferias", frontendUrl + "/ferias");
+        enviar(para, "Se canceló \"" + nombreFeria + "\"", html);
+    }
+
+    // [3] -> "3" ; [3, 5] -> "3 y 5" ; [3, 5, 8] -> "3, 5 y 8"
+    private String unirConY(List<Integer> numeros) {
+        String primeros = numeros.subList(0, numeros.size() - 1).stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(", "));
+        return primeros + " y " + numeros.get(numeros.size() - 1);
     }
 
     @Override
