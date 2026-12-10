@@ -57,6 +57,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/eventos", "/api/eventos/**",
                                 "/api/localidades", "/api/localidades/**",
+                                "/api/rubros",
                                 "/api/stands", "/api/stands/**").permitAll()
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/stands/*/reservar",
