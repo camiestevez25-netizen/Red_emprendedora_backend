@@ -25,8 +25,9 @@ class EventoServiceCancelacionTest {
     private final EventoRepository eventoRepository = mock(EventoRepository.class);
     private final StandRepository standRepository = mock(StandRepository.class);
     private final MailService mailService = mock(MailService.class);
+    private final FotoService fotoService = mock(FotoService.class);
     private final EventoService servicio =
-            new EventoService(eventoRepository, standRepository, null, null, null, mailService);
+            new EventoService(eventoRepository, standRepository, null, null, null, mailService, fotoService);
 
     private Evento feria(String estado) {
         Localidad localidad = new Localidad();
@@ -73,6 +74,8 @@ class EventoServiceCancelacionTest {
                 "del 15/12/2026 al 16/12/2026 en Rojas", List.of(3, 5));
         verify(mailService).enviarFeriaCancelada("lu@mail.com", "Lu", "Feria de Primavera",
                 "del 15/12/2026 al 16/12/2026 en Rojas", List.of(2));
+        verify(fotoService, never()).borrarTodasDeLaFeria(7); // cancelada: las fotos quedan
+
     }
 
     @Test
@@ -84,14 +87,15 @@ class EventoServiceCancelacionTest {
     }
 
     @Test
-    void sinReservasSeBorraYNoSeMandaNingunMail() {
+    void sinReservasSeBorraConSusFotosYNoSeMandaNingunMail() {
         Evento evento = feria("Activo");
         when(standRepository.countOcupadosByEventoId(7)).thenReturn(0L);
         MapaService mapaService = mock(MapaService.class);
-        EventoService conMapa = new EventoService(eventoRepository, standRepository, null, null, mapaService, mailService);
+        EventoService conMapa = new EventoService(eventoRepository, standRepository, null, null, mapaService, mailService, fotoService);
 
         assertEquals("Evento eliminado", conMapa.eliminar(7));
         verify(eventoRepository).delete(evento);
+        verify(fotoService).borrarTodasDeLaFeria(7);
         verify(mailService, never()).enviarFeriaCancelada(anyString(), anyString(), anyString(), anyString(), anyList());
     }
 }

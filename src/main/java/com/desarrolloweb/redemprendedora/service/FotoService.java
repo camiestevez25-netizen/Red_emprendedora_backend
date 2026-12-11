@@ -83,6 +83,14 @@ public class FotoService {
         cloudinaryService.borrar(idPublico);
     }
 
+    // Lo llama EventoService al borrar una feria: saca sus fotos de la base y de Cloudinary
+    @Transactional
+    public void borrarTodasDeLaFeria(Integer idEvento) {
+        List<FotoEvento> fotos = fotoRepository.findByEventoIdEventoOrderByFechaSubidaAsc(idEvento);
+        fotoRepository.deleteAll(fotos);
+        fotos.forEach(foto -> cloudinaryService.borrar(foto.getIdPublico()));
+    }
+
     // ---- Permisos (se usan desde @PreAuthorize en FotoController) ----
     // Si la feria o la foto no existe devuelven true, así el service responde 404 (igual que Seguridad).
 
